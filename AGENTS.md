@@ -18,6 +18,7 @@ bun run verify                      # web contracts and build
 - Assistant turns are saved from history (`content`), never `metadata.original`.
 - `knowledge` mode reads no caller and writes nothing.
 - Recalled text is data: it goes inside `<retrieved_context>` and cannot close it.
+- Scope types must be ones a default server allows: `user` for callers, `project` for knowledge.
 - The PyPI package is `cortexdbai`, imported as `cortexdb.v1`. The package named `cortexdb` is unrelated.
 - Change settings in `settings.py`, `server/.env.example` and the README together.
 - `tests/fake_cortexdb.py` has no latency meaning. Only publish numbers from `scripts/bench.py` with its setup lines.

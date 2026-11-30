@@ -11,14 +11,14 @@ SECRET = "unit-test-0123456789abcdef0123456789"
 
 
 def test_round_trip():
-    claims = verify(SECRET, mint(SECRET, "call_1", "org:test/caller:a"))
-    assert (claims.call_id, claims.scope) == ("call_1", "org:test/caller:a")
+    claims = verify(SECRET, mint(SECRET, "call_1", "org:test/user:a"))
+    assert (claims.call_id, claims.scope) == ("call_1", "org:test/user:a")
 
 
 def test_changed_scope_is_refused():
-    body, signature = mint(SECRET, "call_1", "org:test/caller:a").split(".")
+    body, signature = mint(SECRET, "call_1", "org:test/user:a").split(".")
     claims = json.loads(base64.urlsafe_b64decode(body + "=="))
-    claims["scope"] = "org:test/caller:b"
+    claims["scope"] = "org:test/user:b"
     forged = base64.urlsafe_b64encode(json.dumps(claims).encode()).decode().rstrip("=")
     with pytest.raises(BadToken):
         verify(SECRET, f"{forged}.{signature}")

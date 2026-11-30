@@ -52,7 +52,9 @@ class Memory:
             bearer=settings.cortex_token or None,
             timeout=10.0,
         )
-        self.sessions: Optional[bool] = None  # None until the server has been asked.
+        # None until the server has been asked.
+        self.sessions: Optional[bool] = None
+        self.voice: Optional[bool] = None
 
     async def warm(self) -> None:
         """Open the connection and learn what the server offers, before the first call."""
@@ -60,10 +62,16 @@ class Memory:
             capabilities = await asyncio.wait_for(self.client.capabilities(), 5)
         except Exception as error:
             self._log("capabilities", error)
+            if 400 <= (getattr(error, "status", None) or 0) < 500:
+                self.sessions = False  # A proxy in front hides the route: do not ask again.
             return
         self.sessions = "voice_sessions_v1" in capabilities
-        if "recall_profile_voice_v1" not in capabilities:
-            logger.warning("This CortexDB server has no voice recall; upgrade to 0.16 or later")
+        self._set_voice("recall_profile_voice_v1" in capabilities)
+
+    def _set_voice(self, offered: bool) -> None:
+        self.voice = offered
+        if not offered:
+            logger.warning("CortexDB here has no voice recall, using the standard path. Upgrade to 0.16 or later")
 
     async def aclose(self) -> None:
         await self.client.aclose()
@@ -115,14 +123,16 @@ class Memory:
         return Found(ms=_since(began), text=_text(pack), items=_items(pack))
 
     async def _recall(self, scope: str, query: str, session: Optional[str] = None) -> Any:
-        extra: Dict[str, Any] = {"session": session} if session else {}
-        return await self.client.recall(
-            scope,
-            query=query,
-            profile="voice",
-            budgets={"max_tokens": self.settings.context_tokens},
-            **extra,
-        )
+        budgets = {"max_tokens": self.settings.context_tokens}
+        if self.voice is not False:
+            extra: Dict[str, Any] = {"session": session} if session else {}
+            try:
+                return await self.client.recall(scope, query=query, profile="voice", budgets=budgets, **extra)
+            except Exception as error:
+                if getattr(error, "error_code", None) != "INVALID_BODY" or "profile" not in str(error):
+                    raise
+                self._set_voice(False)  # Older than 0.16.
+        return await self.client.recall(scope, query=query, view="granular", budgets=budgets)
 
     async def write(self, scope: str, call_id: str, role: str, text: str, key: str) -> bool:
         """Store one turn word for word. True once CortexDB has it."""

@@ -36,14 +36,16 @@ at the client over loopback, one request at a time. Ranges are the spread of two
 leave out speech-to-text, the language model, text-to-speech and the network. Voice mode is
 experimental and self-hosted. Source: [CortexDB voice mode](https://cortexdb.ai/docs/features/voice-mode).
 
-CortexDB Cloud is not in voice mode and adds your network round trip, so expect more there. Measure
-yours with `server/scripts/bench.py`, which prints the same table plus the bare round trip.
+Your numbers depend on your hardware and on the network between the agent and CortexDB. Measure yours
+with `server/scripts/bench.py`, which prints the same table plus the bare round trip.
 
 ## Run it
 
 You need Python 3.10+, [Bun](https://bun.sh/), an Agora App ID and certificate (the
 [Agora CLI](https://github.com/AgoraIO/cli) gets you both), a tunnel such as [ngrok](https://ngrok.com/),
-and a CortexDB server: [CortexDB Cloud](https://cortexdb.ai/signup/free) (free plan, no card), or your own.
+and a CortexDB server of your own. CortexDB runs on-prem: [ask for a license](https://cortexdb.ai/contact),
+then follow the [self-hosting quickstart](https://cortexdb.ai/docs/self-hosting/quickstart). Start it
+with `CORTEX_PROFILE=voice` to turn on [voice mode](https://cortexdb.ai/docs/features/voice-mode).
 
 ```bash
 git clone https://github.com/cortex-db-ai/cortexdb-agora-recipes
@@ -61,10 +63,10 @@ In `server/.env.local`:
 ```bash
 CUSTOM_LLM_URL=https://<your-tunnel>/llm/chat/completions
 CALL_TOKEN_SECRET=<openssl rand -hex 32>
-CORTEXDB_URL=https://api-v1.cortexdb.ai
-CORTEXDB_TOKEN=<token from your CortexDB dashboard>
-CORTEXDB_ACTOR=<actor from your dashboard, user:acct_...>
-CORTEXDB_SCOPE_ROOT=<default scope from your dashboard, org:acct_.../user:acct_...>
+CORTEXDB_URL=http://<your-cortexdb-host>:3141
+CORTEXDB_TOKEN=<a token for that server>
+CORTEXDB_ACTOR=service:voice-agent
+CORTEXDB_SCOPE_ROOT=org:<your-company>/app:voice
 RECIPE_MODE=knowledge
 LLM_API_KEY=<any OpenAI-compatible key; leave empty to hear what was retrieved>
 ```
@@ -81,10 +83,9 @@ http://localhost:3000, start without a name, and ask:
 - "What does it cost to use the card in Spain?"
 - "How long do I have to decide?"
 
-On your own server, set `CORTEXDB_URL`, `CORTEXDB_TOKEN`, `CORTEXDB_ACTOR` and a scope such as
-`CORTEXDB_SCOPE_ROOT=org:acme/app:voice`. Start it with `CORTEX_PROFILE=voice` to turn on voice mode
-([ask for a license](https://cortexdb.ai/contact)). The recipe asks the server what it offers and uses
-call sessions when they are there. Name the knowledge scope in `CORTEX_VOICE_PINNED_SCOPES` to have it loaded at start and kept
+The recipe asks the server what it offers. In voice mode it opens a call session, so the caller's
+memories are held in memory for the call. Without voice mode it uses voice recall alone, and on a
+server before 0.16 it uses standard recall. Both work, more slowly than the table above. Name the knowledge scope in `CORTEX_VOICE_PINNED_SCOPES` to have it loaded at start and kept
 in memory, which is the setup measured above.
 
 ## How it works
@@ -92,7 +93,7 @@ in memory, which is the setup measured above.
 Every turn is one recall on the voice path, and that is the whole retrieval layer.
 
 ```python
-pack = await client.recall(f"{root}/knowledge:northstar-card", query=what_they_said,
+pack = await client.recall(f"{root}/project:northstar-card", query=what_they_said,
                            profile="voice", budgets={"max_tokens": 600})
 context = pack["context_block"]
 ```
@@ -132,4 +133,4 @@ client.experience_bulk(scope, [{"text": ..., "idempotency_key": "knowledge-ns-00
 | "I do not have that information" | Run the seed script, and check `KNOWLEDGE_NAME` and `CORTEXDB_SCOPE_ROOT` match |
 | The agent greets but never answers | `CUSTOM_LLM_URL` must be public and end in `/llm/chat/completions` |
 | `cortexdb recall failed: TimeoutError` | The server is far away: raise `RECALL_TIMEOUT_MS`, or move closer |
-| `RATE_LIMITED` or `PLAN_LIMIT_REACHED` | The free cloud plan allows 60 requests a minute and 1,000 recalls a month |
+| `UNREGISTERED_SCOPE_TYPE` | Your scope root uses a type the server does not allow. `org`, `app`, `team`, `user` and `project` work by default |

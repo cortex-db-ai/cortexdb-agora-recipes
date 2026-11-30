@@ -34,14 +34,16 @@ at the client over loopback, one request at a time. Ranges are the spread of two
 leave out speech-to-text, the language model, text-to-speech and the network. Voice mode is
 experimental and self-hosted. Source: [CortexDB voice mode](https://cortexdb.ai/docs/features/voice-mode).
 
-CortexDB Cloud is not in voice mode and adds your network round trip, so expect more there. Measure
-yours with `server/scripts/bench.py`, which prints the same table plus the bare round trip.
+Your numbers depend on your hardware and on the network between the agent and CortexDB. Measure yours
+with `server/scripts/bench.py`, which prints the same table plus the bare round trip.
 
 ## Run it
 
 You need Python 3.10+, [Bun](https://bun.sh/), an Agora App ID and certificate (the
 [Agora CLI](https://github.com/AgoraIO/cli) gets you both), a tunnel such as [ngrok](https://ngrok.com/),
-and a CortexDB server: [CortexDB Cloud](https://cortexdb.ai/signup/free) (free plan, no card), or your own.
+and a CortexDB server of your own. CortexDB runs on-prem: [ask for a license](https://cortexdb.ai/contact),
+then follow the [self-hosting quickstart](https://cortexdb.ai/docs/self-hosting/quickstart). Start it
+with `CORTEX_PROFILE=voice` to turn on [voice mode](https://cortexdb.ai/docs/features/voice-mode).
 
 ```bash
 git clone https://github.com/cortex-db-ai/cortexdb-agora-recipes
@@ -59,10 +61,10 @@ In `server/.env.local`:
 ```bash
 CUSTOM_LLM_URL=https://<your-tunnel>/llm/chat/completions
 CALL_TOKEN_SECRET=<openssl rand -hex 32>
-CORTEXDB_URL=https://api-v1.cortexdb.ai
-CORTEXDB_TOKEN=<token from your CortexDB dashboard>
-CORTEXDB_ACTOR=<actor from your dashboard, user:acct_...>
-CORTEXDB_SCOPE_ROOT=<default scope from your dashboard, org:acct_.../user:acct_...>
+CORTEXDB_URL=http://<your-cortexdb-host>:3141
+CORTEXDB_TOKEN=<a token for that server>
+CORTEXDB_ACTOR=service:voice-agent
+CORTEXDB_SCOPE_ROOT=org:<your-company>/app:voice
 RECIPE_MODE=memory
 LLM_API_KEY=<any OpenAI-compatible key; leave empty to hear what was retrieved>
 ```
@@ -74,10 +76,9 @@ bun run dev
 Open http://localhost:3000, type a name and start. Say "I travel to Lisbon every spring." Hang up, call
 again with the same name, and ask "Where do I travel?"
 
-On your own server, set `CORTEXDB_URL`, `CORTEXDB_TOKEN`, `CORTEXDB_ACTOR` and a scope such as
-`CORTEXDB_SCOPE_ROOT=org:acme/app:voice`. Start it with `CORTEX_PROFILE=voice` to turn on voice mode
-([ask for a license](https://cortexdb.ai/contact)). The recipe asks the server what it offers and uses
-call sessions when they are there.
+The recipe asks the server what it offers. In voice mode it opens a call session, so the caller's
+memories are held in memory for the call. Without voice mode it uses voice recall alone, and on a
+server before 0.16 it uses standard recall. Both work, more slowly than the table above.
 
 ## How it works
 
@@ -87,7 +88,7 @@ call sessions when they are there.
 started = await client.sessions.start(scope, call_id, query=BRIEF_QUERY, max_tokens=400, deadline_ms=300)
 ```
 
-On a server without call sessions, such as CortexDB Cloud, the brief is an ordinary voice recall instead.
+On a server without call sessions, the brief is an ordinary voice recall instead.
 
 **2. Agora gets a token that says whose call this is.** Agora sends the custom LLM key back on every
 request as `Authorization: Bearer`. Here the key is a signed, expiring token holding the call id and the

@@ -110,9 +110,10 @@ class Settings:
     def retrieves(self) -> bool:
         return self.mode in ("knowledge", "both")
 
+    # `user` and `project` are scope types every CortexDB server allows by default.
     @property
     def knowledge_scope(self) -> str:
-        return f"{self.scope_root}/knowledge:{self.knowledge_name}"
+        return f"{self.scope_root}/project:{self.knowledge_name}"
 
     def caller_scope(self, handle: Optional[str]) -> Optional[str]:
         """The caller's own scope. The handle is hashed, so it never appears in a scope name."""
@@ -120,4 +121,4 @@ class Settings:
         if not self.remembers or not cleaned:
             return None
         digest = hmac.new(self.caller_secret.encode(), cleaned.encode(), hashlib.sha256).hexdigest()
-        return f"{self.scope_root}/caller:{digest[:24]}"
+        return f"{self.scope_root}/user:{digest[:24]}"

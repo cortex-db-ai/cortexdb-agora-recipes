@@ -61,14 +61,16 @@ at the client over loopback, one request at a time. Ranges are the spread of two
 leave out speech-to-text, the language model, text-to-speech and the network. Voice mode is
 experimental and self-hosted. Source: [CortexDB voice mode](https://cortexdb.ai/docs/features/voice-mode).
 
-CortexDB Cloud is not in voice mode and adds your network round trip, so expect more there. Measure
-yours with `server/scripts/bench.py`, which prints the same table plus the bare round trip.
+Your numbers depend on your hardware and on the network between the agent and CortexDB. Measure yours
+with `server/scripts/bench.py`, which prints the same table plus the bare round trip.
 
 ## Run it
 
 You need Python 3.10+, [Bun](https://bun.sh/), an Agora App ID and certificate (the
 [Agora CLI](https://github.com/AgoraIO/cli) gets you both), a tunnel such as [ngrok](https://ngrok.com/),
-and a CortexDB server: [CortexDB Cloud](https://cortexdb.ai/signup/free) (free plan, no card), or your own.
+and a CortexDB server of your own. CortexDB runs on-prem: [ask for a license](https://cortexdb.ai/contact),
+then follow the [self-hosting quickstart](https://cortexdb.ai/docs/self-hosting/quickstart). Start it
+with `CORTEX_PROFILE=voice` to turn on [voice mode](https://cortexdb.ai/docs/features/voice-mode).
 
 ```bash
 git clone https://github.com/cortex-db-ai/cortexdb-agora-recipes
@@ -86,10 +88,10 @@ Then in `server/.env.local`:
 ```bash
 CUSTOM_LLM_URL=https://<your-tunnel>/llm/chat/completions
 CALL_TOKEN_SECRET=<openssl rand -hex 32>
-CORTEXDB_URL=https://api-v1.cortexdb.ai
-CORTEXDB_TOKEN=<token from your CortexDB dashboard>
-CORTEXDB_ACTOR=<actor from your dashboard, user:acct_...>
-CORTEXDB_SCOPE_ROOT=<default scope from your dashboard, org:acct_.../user:acct_...>
+CORTEXDB_URL=http://<your-cortexdb-host>:3141
+CORTEXDB_TOKEN=<a token for that server>
+CORTEXDB_ACTOR=service:voice-agent
+CORTEXDB_SCOPE_ROOT=org:<your-company>/app:voice
 RECIPE_MODE=both
 LLM_API_KEY=<any OpenAI-compatible key; leave empty to hear what was retrieved>
 ```
@@ -103,10 +105,9 @@ Open http://localhost:3000, type a name, start, and ask "Is there a foreign tran
 agent something about yourself, hang up, and call again with the same name. The CortexDB panel shows
 what each turn looked up and how long it took.
 
-On your own server, set `CORTEXDB_URL`, `CORTEXDB_TOKEN`, `CORTEXDB_ACTOR` and a scope such as
-`CORTEXDB_SCOPE_ROOT=org:acme/app:voice`. Start it with `CORTEX_PROFILE=voice` to turn on voice mode
-([ask for a license](https://cortexdb.ai/contact)). The recipe asks the server what it offers and uses
-call sessions when they are there.
+The recipe asks the server what it offers. In voice mode it opens a call session, so the caller's
+memories are held in memory for the call. Without voice mode it uses voice recall alone, and on a
+server before 0.16 it uses standard recall. Both work, more slowly than the table above.
 
 ## Settings
 
@@ -137,8 +138,9 @@ call sessions when they are there.
 - **Tell callers, and let them delete.** Card and Social Security numbers are masked before writing.
   Other personal data is not. Erase a caller with the
   [erasures API](https://cortexdb.ai/docs/api-reference/erasures) on their scope.
-- **Cloud limits.** The free plan allows 60 requests a minute and 1,000 recalls a month. `both` uses two
-  recalls a turn. A refused lookup is an answer without context, not an error for the caller.
+- **Your data stays with you.** Saved turns and memories sit on your CortexDB server. In voice mode
+  the embedding model runs inside it, so no memory text leaves to be embedded. The text the model needs
+  goes to the model you choose.
 - **Keep CortexDB close.** Same host or same zone as this server.
 
 ## Develop
@@ -150,5 +152,7 @@ bun run verify
 
 Tests use the real CortexDB SDK over HTTP against a stub (`server/tests/fake_cortexdb.py`). The stub's
 timings mean nothing.
+
+Scopes: each caller is `<root>/user:<hash>` and knowledge is `<root>/project:<name>`.
 
 MIT licensed. The web app and the server's shape come from Agora's recipes, see [NOTICE](NOTICE).

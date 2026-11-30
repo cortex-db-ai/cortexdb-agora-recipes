@@ -167,3 +167,29 @@ def test_stop_survives_every_failure(cortex):
 
     on_a_call(work, Session(None, stop_fails=True))
     assert stopped == ["agent_1"]
+
+
+def test_server_before_voice_recall_still_works(cortex):
+    cortex.old, cortex.capabilities = True, []
+    cortex.memories[scope("ada")] = ["Asked about a refund"]
+
+    async def work(agent, calls, built):
+        await start(agent, "Ada")
+        found = await agent.memory.recall(scope("ada"), "refund", built["call"].call_id)
+        return built["call"].brief, found
+
+    brief, found = on_a_call(work)
+    assert brief.known and "refund" in found.text and not found.error
+    assert all(r["view"] == "granular" and "session" not in r for r in cortex.recalls)
+
+
+def test_server_behind_a_proxy_that_hides_its_version(cortex):
+    """The recipe finds out from the first recall, once."""
+    cortex.version_status, cortex.old = 403, True
+
+    async def work(agent, calls, built):
+        await start(agent, "Ada")
+        assert agent.memory.sessions is False and agent.memory.voice is False
+
+    on_a_call(work)
+    assert len(cortex.recalls) == 1 and not cortex.starts

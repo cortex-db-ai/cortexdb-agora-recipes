@@ -57,7 +57,7 @@ def test_seed_script_twice(cortex, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["seed_knowledge.py"])
     seed_knowledge.main()
     seed_knowledge.main()
-    stored = cortex.memories["org:test/knowledge:northstar-card"]
+    stored = cortex.memories["org:test/project:northstar-card"]
     assert len(stored) == 40 and "40 items" in capsys.readouterr().out
 
 

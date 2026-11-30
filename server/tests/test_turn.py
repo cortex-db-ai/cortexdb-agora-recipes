@@ -39,7 +39,7 @@ def scope(who):
     return Settings.from_env().caller_scope(who)
 
 
-KNOWLEDGE = "org:test/knowledge:northstar-card"
+KNOWLEDGE = "org:test/project:northstar-card"
 
 
 class Model:

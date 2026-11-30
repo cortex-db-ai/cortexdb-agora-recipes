@@ -5,7 +5,7 @@ CortexDB. They leave out speech-to-text, the model and text-to-speech.
 
     python scripts/bench.py                  # measure what is there
     python scripts/bench.py --fill 500       # first give the bench caller 500 synthetic memories
-    python scripts/bench.py --n 20 --pace 1  # slower, for a plan with a request limit
+    python scripts/bench.py --n 20 --pace 1  # slower, for a shared server
 """
 
 from __future__ import annotations
@@ -85,8 +85,12 @@ async def main() -> None:
     caller = settings.caller_scope("bench-caller")
     assert caller
     try:
-        version = await client.version()
         await memory.warm()
+        try:
+            version = (await client.version()).get("version")
+        except Exception:
+            version = "not shown by this server"
+        await memory.recall(caller, "warm up")  # Learns whether voice recall is offered.
         for start in range(0, args.fill, 500):
             rows = [
                 {
@@ -104,35 +108,36 @@ async def main() -> None:
                 if (await client.sessions.get(caller, call_id)).get("working_set", {}).get("state") == "ready":
                     break
                 await asyncio.sleep(0.25)
-        in_call = {"session": call_id} if memory.sessions else {}
+        in_call = call_id if memory.sessions else None
 
         async def ping(_: int) -> None:
-            await client.version()
+            await client.health()
 
         async def brief(_: int) -> None:
             if memory.sessions:
                 started = f"bench-{uuid.uuid4().hex[:12]}"
                 await client.sessions.start(caller, started, query=BRIEF_QUERY, max_tokens=400)
             else:
-                await client.recall(caller, query=BRIEF_QUERY, profile="voice")
+                await memory._recall(caller, BRIEF_QUERY)
 
         async def recall(i: int) -> None:
             question = CALLER_QUESTIONS[i % len(CALLER_QUESTIONS)]
-            await client.recall(caller, query=question, profile="voice", **in_call)
+            await memory._recall(caller, question, in_call)
 
         async def knowledge(i: int) -> None:
             question = KNOWLEDGE_QUESTIONS[i % len(KNOWLEDGE_QUESTIONS)]
-            await client.recall(settings.knowledge_scope, query=question, profile="voice")
+            await memory._recall(settings.knowledge_scope, question)
 
         steps = [
-            ("Round trip alone (version route)", ping),
+            ("Round trip alone (health route)", ping),
             ("Call start (the brief)", brief),
             ("In-call recall", recall),
             ("Knowledge recall", knowledge),
         ]
         rows = [await measure(name, one, args.n, args.warm, args.pace) for name, one in steps]
-        print(f"\nServer: {urlsplit(settings.cortex_url).hostname}, CortexDB {version.get('version')}")
-        print(f"Call sessions: {'yes (voice mode)' if memory.sessions else 'no (standard server or cloud)'}")
+        print(f"\nServer: {urlsplit(settings.cortex_url).hostname}, CortexDB {version}")
+        print(f"Call sessions: {'yes (voice mode)' if memory.sessions else 'no (not in voice mode)'}")
+        print(f"Voice recall: {'yes' if memory.voice else 'no (standard recall, before 0.16)'}")
         print(f"Client: {platform.platform()}, {args.n} requests each after {args.warm} warm-up, one at a time\n")
         print("| | p50 | p95 | p99 |\n|---|---:|---:|---:|")
         print("\n".join(rows))

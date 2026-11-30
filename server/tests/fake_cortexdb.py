@@ -6,6 +6,9 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 
+ALLOWED = set("org dept team app user agent service ws project global system debug temp source".split())
+
+
 class Fake:
     def __init__(self):
         self.capabilities = ["recall_profile_voice_v1", "voice_sessions_v1"]
@@ -14,6 +17,8 @@ class Fake:
         self.keys = set()
         self.recall_status = self.write_status = self.start_status = 200
         self.delay = 0.0
+        self.old = False  # A server before 0.16: no `profile` on recall.
+        self.version_status = 200
         self.active = self.peak = 0
         self.app = self._app()
 
@@ -25,7 +30,13 @@ class Fake:
 
         @app.get("/v1/admin/version")
         async def version():
+            if self.version_status != 200:
+                return error(self.version_status, "POLICY_DENIED")
             return {"version": "test", "capabilities": self.capabilities}
+
+        @app.get("/v1/admin/health")
+        async def health():
+            return {"status": "healthy"}
 
         @app.post("/v1/sessions")
         async def start(request: Request):
@@ -63,6 +74,16 @@ class Fake:
         @app.post("/v1/recall")
         async def recall(request: Request):
             body = await request.json()
+            if self.old and "profile" in body:
+                return JSONResponse(
+                    {
+                        "error_code": "INVALID_BODY",
+                        "message": "unknown field `profile`, expected one of `scope`",
+                        "retriable": False,
+                        "request_id": "r",
+                    },
+                    422,
+                )
             self.recalls.append(body)
             self.active += 1
             self.peak = max(self.peak, self.active)
@@ -85,6 +106,8 @@ class Fake:
         @app.post("/v1/experience/bulk")
         async def bulk(request: Request, wait: str = ""):
             items = (await request.json())["items"]
+            if any(not {p.split(":")[0] for p in i["scope"].split("/")} <= ALLOWED for i in items):
+                return error(422, "UNREGISTERED_SCOPE_TYPE")
             for item in items:
                 if item["idempotency_key"] not in self.keys:
                     self.keys.add(item["idempotency_key"])
@@ -96,6 +119,8 @@ class Fake:
             body = await request.json()
             if self.write_status != 200:
                 return error(self.write_status, "INTERNAL")
+            if not {part.split(":")[0] for part in body["scope"].split("/")} <= ALLOWED:
+                return error(422, "UNREGISTERED_SCOPE_TYPE")
             if body["idempotency_key"] not in self.keys:
                 self.keys.add(body["idempotency_key"])
                 self.writes.append({**body, "wait": wait})
