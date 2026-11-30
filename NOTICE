@@ -1,0 +1,6 @@
+Parts of this repository come from Agora Conversational AI recipes, MIT licensed (see LICENSE).
+
+- web/, scripts/tasks.ts and the server layout: https://github.com/AgoraIO-Conversational-AI/recipe-agent-memory
+  and https://github.com/AgoraIO-Conversational-AI/recipe-agent-custom-llm
+
+The CortexDB integration is by CortexDB, under the same license.

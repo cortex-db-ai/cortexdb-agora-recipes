@@ -1,0 +1,42 @@
+# Dependencies
+node_modules
+
+# Python
+**/venv
+__pycache__
+*.pyc
+
+# Next.js
+web/.next/
+web/out/
+web/dist/
+
+# Environment
+.env
+.env*.local
+!.env.example
+!.env.local.example
+
+# Tests
+.pytest_cache
+**/.pytest_cache
+
+# Agora CLI local project binding
+.agora/
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# SQLite memory store (contains user conversation data — never commit)
+*.db
+
+# AI/process docs (never publish)
+docs/superpowers/

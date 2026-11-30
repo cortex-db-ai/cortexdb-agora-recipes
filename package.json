@@ -1,0 +1,37 @@
+{
+  "name": "cortexdb-agora-recipes",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "web"
+  ],
+  "scripts": {
+    "dev": "bun run dev:check && concurrently -n backend,frontend -c blue,green \"bun run dev:backend\" \"bun run dev:frontend\"",
+    "dev:check": "bun run setup:env && bun run setup:deps",
+    "dev:backend": "bun scripts/tasks.ts dev-backend",
+    "dev:frontend": "cd web && AGENT_BACKEND_URL=http://localhost:8000 bun run dev",
+    "backend": "bun scripts/tasks.ts backend",
+    "frontend": "cd web && AGENT_BACKEND_URL=http://localhost:8000 bun run dev",
+    "setup": "bun run setup:env && bun run setup:server && bun run setup:web && bun run setup:done",
+    "setup:env": "bun scripts/tasks.ts setup-env",
+    "setup:deps": "bun scripts/tasks.ts setup-deps",
+    "setup:server": "bun scripts/tasks.ts setup-server",
+    "setup:web": "bun install",
+    "setup:done": "bun scripts/tasks.ts setup-done",
+    "doctor": "bun scripts/tasks.ts doctor",
+    "doctor:local": "bun scripts/tasks.ts doctor-local",
+    "build": "cd web && bun run build",
+    "verify": "bun run verify:web",
+    "verify:web": "bun run doctor && bun run verify:web:api && bun run verify:web:build",
+    "verify:web:api": "cd web && bun run scripts/verify-api-contracts.ts",
+    "verify:web:proxy": "cd web && bun run scripts/verify-local-proxy.ts",
+    "verify:web:build": "cd web && bun run build",
+    "verify:backend": "bun scripts/tasks.ts verify-backend",
+    "verify:local:fastapi": "cd web && bun run scripts/verify-local-fastapi.ts",
+    "verify:local": "bun run doctor:local && bun run verify:backend && bun run verify:local:fastapi && bun run verify:web:proxy && bun run verify:web:build",
+    "clean": "bun scripts/tasks.ts clean"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
