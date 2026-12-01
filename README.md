@@ -143,6 +143,13 @@ server before 0.16 it uses standard recall. Both work, more slowly than the tabl
   goes to the model you choose.
 - **Keep CortexDB close.** Same host or same zone as this server.
 
+## What has been tested
+
+Automated tests cover the turn, the call and the scripts, through the real CortexDB SDK. Caller memory and
+knowledge lookups have also been run against a live CortexDB server on the standard path, without a model.
+Not yet run: a full voice call on Agora, and voice mode with call sessions on a live server, which the tests
+cover against a stub. The speed table is CortexDB's own benchmark, not a measurement of this recipe.
+
 ## Develop
 
 ```bash
